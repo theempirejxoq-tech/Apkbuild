@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<style>
+  html, body { height: 100%; margin: 0; font-family: sans-serif; }
+  body { display: flex; flex-direction: column; }
+  #bar { display: flex; gap: 6px; padding: 6px; }
+  button { min-height: 40px; flex: 1; }
+  #ws { flex: 1; }
+  #out { display: none; flex: 1; overflow: auto; margin: 0; padding: 8px; font-size: 12px; }
+  @media (prefers-color-scheme: dark) { body { background: #1b1b1f; color: #eee; } }
+</style>
+</head>
+<body>
+<div id="bar">
+  <button onclick="Android.close()">Back</button>
+  <button onclick="ws.undo(false)">Undo</button>
+  <button onclick="ws.undo(true)">Redo</button>
+  <button id="toggle" onclick="toggle()">Kotlin</button>
+</div>
+<div id="ws"></div>
+<pre id="out"></pre>
+<script src="blockly/blockly_compressed.js"></script>
+<script src="blockly/blocks_compressed.js"></script>
+<script src="blockly/en.js"></script>
+<script src="generator.js"></script>
+<script>
+  ApkGenerator.defineBlocks(Blockly);
+  const num = n => ({ shadow: { type: 'math_number', fields: { NUM: n } } });
+  const str = s => ({ shadow: { type: 'text', fields: { TEXT: s } } });
+  const b = (type, inputs) => ({ kind: 'block', type: type, inputs: inputs });
+  const cat = (name, colour, contents) => ({ kind: 'category', name: name, colour: colour, contents: contents });
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  const theme = Blockly.Theme.defineTheme('apk', { base: Blockly.Themes.Classic, componentStyles: dark ? {
+    workspaceBackgroundColour: '#1b1b1f', toolboxBackgroundColour: '#2b2b30', toolboxForegroundColour: '#eee',
+    flyoutBackgroundColour: '#35353b' } : {} });
+  const ws = Blockly.inject('ws', {
+    theme: theme, media: 'blockly/media/', trashcan: true,
+    zoom: { controls: true, pinch: true, startScale: 0.8 }, move: { drag: true, scrollbars: true, wheel: true },
+    toolbox: { kind: 'categoryToolbox', contents: [
+      cat('Events', 45, [b('on_start'), b('text_print', { TEXT: str('Hello') })]),
+      cat('Logic', 210, [b('controls_if'), b('logic_compare'), b('logic_operation'), b('logic_negate'), b('logic_boolean')]),
+      cat('Loops', 120, [b('controls_repeat_ext', { TIMES: num(10) }), b('controls_whileUntil'),
+        b('controls_for', { FROM: num(1), TO: num(10), BY: num(1) }), b('controls_forEach'), b('controls_flow_statements')]),
+      cat('Math', 230, [b('math_number'), b('math_arithmetic', { A: num(1), B: num(1) }), b('math_modulo', { DIVIDEND: num(10), DIVISOR: num(3) })]),
+      cat('Text', 160, [b('text'), b('text_join'), b('text_length', { VALUE: str('abc') })]),
+      cat('Lists', 260, [b('lists_create_with'), b('lists_length'), b('list_item', { INDEX: num(1) })]),
+      { kind: 'category', name: 'Variables', colour: 330, custom: 'VARIABLE' },
+      { kind: 'category', name: 'Functions', colour: 290, custom: 'PROCEDURE' },
+    ] },
+  });
+  let loaded = false;
+  try {
+    const saved = Android.load();
+    if (saved) Blockly.serialization.workspaces.load(JSON.parse(saved), ws);
+    else Blockly.serialization.blocks.append({ type: 'on_start', x: 30, y: 30 }, ws);
+    ws.clearUndo();
+    loaded = true;
+  } catch (e) {
+    // Do not autosave, so the stored blocks are not overwritten.
+    alert('Could not load blocks: ' + e.message);
+  }
+  function save() { if (loaded) Android.save(JSON.stringify(Blockly.serialization.workspaces.save(ws))); }
+  ws.addChangeListener(e => { if (!e.isUiEvent) save(); });
+  function toggle() {
+    const out = document.getElementById('out'), area = document.getElementById('ws');
+    const show = out.style.display !== 'block';
+    if (show) {
+      Blockly.hideChaff();
+      const r = ApkGenerator.generate(ws);
+      out.textContent = (r.errors.length ? 'PROBLEMS\n' + r.errors.join('\n') + '\n\n' : '') + r.code;
+    }
+    out.style.display = show ? 'block' : 'none';
+    area.style.display = show ? 'none' : '';
+    document.getElementById('toggle').textContent = show ? 'Blocks' : 'Kotlin';
+    if (!show) Blockly.svgResize(ws);
+  }
+</script>
+</body>
+</html>

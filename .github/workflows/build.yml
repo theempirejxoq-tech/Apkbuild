@@ -11,7 +11,27 @@ jobs:
         with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.7" }
+      - name: Fetch Blockly
+        run: bash scripts/fetch-blockly.sh
+      - name: Test generated Kotlin
+        run: |
+          npm install --no-save --no-package-lock blockly@11.1.1
+          node tests/generator.test.js > "$RUNNER_TEMP/Generated.kt"
+          kotlinc "$RUNNER_TEMP/Generated.kt" -include-runtime -d "$RUNNER_TEMP/g.jar"
+          java -jar "$RUNNER_TEMP/g.jar" | diff - tests/expected.txt
+      - name: Load signing key
+        env:
+          KEY: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEY" ]; then
+            echo "$KEY" | base64 -d > "$RUNNER_TEMP/key.p12"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/key.p12" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No signing secret; using a temporary key"
+          fi
       - run: gradle testDebugUnitTest assembleDebug --no-daemon
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
       - uses: actions/upload-artifact@v4
         with:
           name: apkbuild-debug-apk

@@ -11,8 +11,17 @@ android {
         applicationId = "com.apkbuild"
         minSdk = 29
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toInt() ?: 1
+        versionName = "0.2"
+    }
+    // The permanent key comes from GitHub secrets and is never stored in the repository.
+    System.getenv("KEYSTORE_FILE")?.let { path ->
+        signingConfigs.getByName("debug") {
+            storeFile = file(path)
+            storePassword = System.getenv("KEYSTORE_PASSWORD")
+            keyAlias = "apkbuild"
+            keyPassword = System.getenv("KEYSTORE_PASSWORD")
+        }
     }
     buildFeatures { compose = true }
     compileOptions {

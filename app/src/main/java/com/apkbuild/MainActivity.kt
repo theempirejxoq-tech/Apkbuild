@@ -33,6 +33,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun Projects(store: ProjectStore) {
     val context = LocalContext.current
+    var blocksId by rememberSaveable { mutableStateOf<String?>(null) }
     var projects by remember { mutableStateOf(store.list()) }
     // null = no dialog, "" = new project, otherwise the ID being edited
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
@@ -49,7 +50,7 @@ private fun Projects(store: ProjectStore) {
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) attempt {
             val bytes = context.contentResolver.openInputStream(uri)!!.use { input ->
-                val buffer = ByteArray(1_000_001)
+                val buffer = ByteArray(4_000_001)
                 var size = 0
                 while (size < buffer.size) {
                     val n = input.read(buffer, size, buffer.size - size)
@@ -69,6 +70,12 @@ private fun Projects(store: ProjectStore) {
         }
     }
 
+    val open = projects.firstOrNull { it.id == blocksId }
+    if (open != null) {
+        BlockEditor(store, open) { projects = store.list(); blocksId = null }
+        return
+    }
+
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Text("apkbuild", style = MaterialTheme.typography.headlineLarge)
         Text("Build Apps. Block by Block.")
@@ -85,7 +92,9 @@ private fun Projects(store: ProjectStore) {
                     Column(Modifier.padding(12.dp)) {
                         Text(p.name, style = MaterialTheme.typography.titleMedium)
                         Text("${p.packageId} · v${p.versionName}")
-                        Row {
+                        @OptIn(ExperimentalLayoutApi::class)
+                        FlowRow {
+                            TextButton(onClick = { blocksId = p.id }) { Text("Blocks") }
                             TextButton(onClick = { editing = p.id }) { Text("Edit") }
                             TextButton(onClick = { attempt { store.duplicate(p) } }) { Text("Copy") }
                             TextButton(onClick = { exportId = p.id; exporter.launch("${p.packageId}.json") }) { Text("Export") }

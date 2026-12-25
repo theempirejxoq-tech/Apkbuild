@@ -7,10 +7,12 @@ data class Project(
     val name: String,
     val packageId: String,
     val versionName: String = "1.0",
+    /** Blockly workspace as JSON; empty for a new project. */
+    val blocks: String = "",
 ) {
     fun toJson(): String = JSONObject()
         .put("format", 1).put("id", id).put("name", name)
-        .put("packageId", packageId).put("versionName", versionName)
+        .put("packageId", packageId).put("versionName", versionName).put("blocks", blocks)
         .toString(2)
 
     companion object {
@@ -35,7 +37,7 @@ data class Project(
         fun fromJson(text: String): Project {
             val o = JSONObject(text)
             require(o.getInt("format") == 1) { "Unsupported project format." }
-            val p = Project(o.getString("id"), o.getString("name"), o.getString("packageId"), o.getString("versionName"))
+            val p = Project(o.getString("id"), o.getString("name"), o.getString("packageId"), o.getString("versionName"), o.optString("blocks"))
             require(ID.matches(p.id)) { "Invalid project ID." }
             validate(p.name, p.packageId, p.versionName)?.let { throw IllegalArgumentException(it) }
             return p
